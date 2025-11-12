@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Email Reply Generator</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --border: #1f2937;
+      --pill: #4f46e5;
+      --pill-active: #4338ca;
+      --copy: #60a5fa;
+      --copied: #34d399;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial;
+      background: linear-gradient(180deg, #0b1220, #0f172a 35% 100%);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 36px auto;
+      padding: 0 18px;
+    }
+
+    h1 {
+      margin: 0 0 20px;
+      font-size: 36px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    /* CATEGORY BAR */
+    .cats-wrapper {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .cats {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+
+    .cat {
+      appearance: none;
+      border: 0;
+      background: var(--pill);
+      color: #eef2ff;
+      padding: 14px 18px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      transition: background 0.2s, transform 0.05s;
+    }
+
+    .cat:hover { filter: brightness(1.1); }
+    .cat:active { transform: translateY(1px); }
+    .cat.active { background: var(--pill-active); }
+
+    /* BOARD */
+    .board {
+      max-width: 900px;
+      margin: 0 auto 24px;
+      background: #0b0f1a;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .block {
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+
+    .phrase {
+      margin: 0;
+      line-height: 1.6;
+      font-size: 16px;
+      white-space: pre-wrap;
+      display: inline;
+    }
+
+    .copy {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: #0b1220;
+      background: var(--copy);
+      font-weight: 700;
+      font-size: 13px;
+      line-height: 1;
+      display: inline-block;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .copy:hover { filter: brightness(1.05); }
+    .copy:active { transform: translateY(1px); }
+    .copy.copied { background: var(--copied); }
+
+    .note {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      margin-top: 22px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Email Reply Generator</h1>
+
+    <div class="cats-wrapper">
+      <div class="cats" id="cats"></div>
+    </div>
+
+    <div class="board" id="board"></div>
+
+    <p class="note">Click a category above. Copy buttons will show “Copied!!!” after clicking.</p>
+  </div>
+
+  <script>
+    const CATEGORIES = [
+      {
+        key: 'follow',
+        label: 'Follow-up on Wire Transfer',
+        phrases: [
+          "Please provide the SWIFT copy for client's reference once available. Thank you.",
+          "Kindly provide the SWIFT copy once available. Thank you.",
+          "We have not seen the funds wired yet. Could you please confirm whether the payment has been made? Thank you.",
+          "We have not seen the funds wired out yet. Kindly confirm if the payment has been processed and provide the SWIFT copy. Thank you."
+        ]
+      },
+      {
+        key: 'urgent',
+        label: 'Urgent Follow-up on Wire Transfer',
+        phrases: [
+          "Kindly provide the SWIFT copy once available. Thank you.",
+          "We have not seen the funds wired yet. Please ensure the funds are released TODAY and provide the SWIFT copy."
+        ]
+      },
+      {
+        key: 'incoming',
+        label: 'Incoming Funds Follow-up',
+        phrases: [
+          "Please let us know if the incoming funds have been received. Thank you.",
+          "We have not seen the funds wired yet. Could you please confirm whether the payment has been made? Thank you."
+        ]
+      },
+      {
+        key: 'no-reply-wire',
+        label: '未回覆 Wire Transfer Follow-up',
+        phrases: [
+          "Just following up to check if you received my previous email, and if there are any updates on the payment status. Thank you.",
+          "Kindly provide the SWIFT once available, as the client keeps asking."
+        ]
+      },
+      {
+        key: 'no-reply-any',
+        label: '未回覆的任何Follow-up',
+        phrases: [
+          "Just following up in case you didn’t receive my previous email. Thank you.",
+          "Just following up to check if you received my previous email. Thank you."
+        ]
+      }
+    ];
+
+    const catsEl = document.getElementById('cats');
+    const boardEl = document.getElementById('board');
+
+    function renderCats(activeKey){
+      catsEl.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'cat' + (cat.key === activeKey ? ' active':'');
+        btn.textContent = cat.label;
+        btn.onclick = () => render(cat.key);
+        catsEl.appendChild(btn);
+      });
+    }
+
+    function render(key){
+      const cat = CATEGORIES.find(c => c.key === key) || CATEGORIES[0];
+      renderCats(cat.key);
+      boardEl.innerHTML = '';
+      cat.phrases.forEach(txt => {
+        const block = document.createElement('div');
+        block.className = 'block';
+
+        const p = document.createElement('p');
+        p.className = 'phrase';
+        p.textContent = txt;
+
+        const copy = document.createElement('button');
+        copy.className = 'copy';
+        copy.textContent = 'Copy';
+        copy.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(txt);
+            copy.textContent = 'Copied!!!';
+            copy.classList.add('copied');
+            setTimeout(() => { copy.textContent = 'Copy'; copy.classList.remove('copied'); }, 1500);
+          } catch (e) {
+            alert('Copy failed.');
+          }
+        };
+
+        block.appendChild(p);
+        block.appendChild(copy);
+        boardEl.appendChild(block);
+      });
+    }
+
+    render(CATEGORIES[0].key);
+  </script>
+</body>
+</html>
